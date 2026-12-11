@@ -18,6 +18,7 @@ import {
   type SlotName
 } from './peer-link'
 import { SCREEN_PROFILES, setContentHint, type ScreenProfileName } from './sdp'
+import { Radio } from './radio'
 import { clientId } from '../lib/client-id'
 import { Signaling, type SignalingStatus } from './signaling'
 
@@ -222,6 +223,22 @@ export class MeshSession {
   private readonly semImagem = new Map<string, number>()
   private readonly peers = new Map<string, PeerView>()
   readonly mixer = new AudioMixer()
+
+  readonly radio = new Radio({
+    send: (action) => {
+      // Sem socket, nada acontece — e nada acontecer em silencio e como um
+      // clique em "ligar a radio" vira um misterio. Acontece de verdade:
+      // uma sessao orfa depois de um recarregamento mantem o objeto e perde
+      // a conexao.
+      if (!this.signaling) {
+        console.warn('[radio] sem conexao, descartando', action.do)
+        return
+      }
+      this.signaling.send({ t: 'radio', action })
+    },
+    onChange: () => this.emit()
+  })
+
   private readonly listeners = new Set<Listener>()
 
   private self: PeerInfo | null = null
@@ -311,6 +328,10 @@ export class MeshSession {
       name,
       onStatus: (status) => {
         this.status = status
+        // Sem servidor a radio cala. Seguir tocando com o ultimo estado
+        // conhecido nao e resiliencia — e uma radio que so existe para uma
+        // pessoa e que briga com a verdade assim que a conexao volta.
+        if (status !== 'open') this.radio.desconectado()
         this.emit()
       },
       onMessage: (message) => void this.handle(message)
@@ -334,6 +355,7 @@ export class MeshSession {
       this.vigiaTimer = null
     }
     this.semImagem.clear()
+    this.radio.setSelf(null)
     this.budgets.clear()
     this.streaks.clear()
     for (const link of this.allLinks()) link.close()
@@ -415,6 +437,7 @@ export class MeshSession {
     switch (message.t) {
       case 'welcome': {
         this.self = message.self
+        this.radio.setSelf(message.self.id)
         this.iceServers = message.iceServers
         for (const peer of message.peers) {
           this.peers.set(peer.id, this.blankPeer(peer, peer.state))
@@ -472,10 +495,17 @@ export class MeshSession {
         break
       }
 
+      case 'radio': {
+        this.radio.applyState(message.state, message.now)
+        this.emit()
+        break
+      }
+
       case 'peerState': {
         const peer = this.peers.get(message.id)
         if (!peer) break
-        const wasPublishing = peer.state.screen || peer.state.camera || peer.state.mic
+        const wasPublishing =
+          peer.state.screen || peer.state.camera || peer.state.mic
         const wasSharing = peer.state.screen
         peer.state = message.state
         if (!wasSharing && message.state.screen) soundLiveStart()
@@ -1210,7 +1240,9 @@ export class MeshSession {
   }
 
   private isPublishing(): boolean {
-    return this.local.screen !== null || this.local.camera !== null || this.local.mic !== null
+    return (
+      this.local.screen !== null || this.local.camera !== null || this.local.mic !== null
+    )
   }
 
   /**
@@ -1471,6 +1503,28 @@ export class MeshSession {
   listenTo(peerId: string | null): void {
     this.listening = peerId
     this.mixer.setContentFocus(peerId)
+    this.emit()
+  }
+
+  /**
+   * O volume da radio, separado de tudo.
+   *
+   * Ela tem canal proprio no mixer exatamente para isto: abaixar a musica
+   * nao pode abaixar a voz de quem a escolheu, que e a pessoa com quem voce
+   * provavelmente esta falando sobre ela.
+   */
+  /**
+   * O volume da radio.
+   *
+   * Nao passa pelo mixer: o audio sai de um iframe de outra origem, que o
+   * Web Audio nao alcanca. Vai direto ao tocador do YouTube.
+   */
+  get radioAudio(): PeerAudio {
+    return this.radio.audio
+  }
+
+  setRadioAudio(patch: Partial<PeerAudio>): void {
+    this.radio.setAudio(patch)
     this.emit()
   }
 

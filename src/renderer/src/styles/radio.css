@@ -1,0 +1,548 @@
+/*
+ * A rádio, no rodapé do palco.
+ *
+ * Formato de tocador, e pelo motivo certo: controle de mídia é largo e raso.
+ * A versão anterior era um cartão quadrado espremido numa coluna de 260px,
+ * sem hierarquia e com um parágrafo explicando o próprio comportamento.
+ *
+ * Curvas e tempos saem de tokens.css — `--ease-out`, `--t-fast`, `--t-pop`,
+ * `--t-panel`. A primeira versão deste arquivo foi a única do app a inventar
+ * os próprios (`120ms ease`), e é por isso que ela destoava de tudo.
+ */
+
+:root {
+  --radio-h: 52px;
+}
+
+.tm-radio {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+  transition: opacity var(--t-panel) var(--ease-out);
+}
+
+.tm-radio > * {
+  pointer-events: auto;
+}
+
+/* Com o chrome escondido ela APAGA, não some. Saber o que está tocando é
+   barato; disputar com o vídeo não é. */
+.tm-radio.is-dim:not(.is-open) {
+  opacity: 0.35;
+}
+
+.tm-radio.is-dim:not(.is-open):hover {
+  opacity: 1;
+}
+
+/* Os controles do palco sobem para não dividir o chão com a rádio. */
+.tm-main:has(.tm-radio) .tm-stage__bottom {
+  bottom: calc(var(--rail-h) + var(--radio-h));
+}
+
+.tm-shell--rail-right .tm-main:has(.tm-radio) .tm-stage__bottom {
+  bottom: var(--radio-h);
+}
+
+/* --- a faixa ------------------------------------------------------------- */
+
+.tm-radio__barra {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: var(--radio-h);
+  padding: 0 var(--s-4) 0 0;
+  background: hsl(258 40% 2% / 0.92);
+  border-top: 1px solid var(--rule);
+  backdrop-filter: blur(12px);
+}
+
+.tm-radio__ligar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 100%;
+  padding: 0 var(--s-4);
+  background: none;
+  border: 0;
+  color: var(--text-tertiary);
+  font-family: var(--font-ui);
+  font-size: var(--text-micro);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__ligar:hover {
+  color: var(--accent);
+}
+
+.tm-radio__capa {
+  flex: none;
+  width: 92px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--surface-2);
+  color: var(--text-muted);
+}
+
+.tm-radio__capa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tm-radio__quem {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tm-radio__faixa {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-radio__pos {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-nano);
+  color: var(--text-muted);
+}
+
+/* O ponto é a cor da pessoa — a mesma do avatar dela na coluna. Duas
+   aparições da mesma cor dizem "é dele" sem nenhuma legenda. */
+.tm-radio__dono {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+}
+
+/* --- transporte ---------------------------------------------------------- */
+
+.tm-radio__botoes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.tm-radio__bt {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out),
+    background var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__bt:hover {
+  border-color: var(--rule);
+  color: var(--text-primary);
+}
+
+.tm-radio__bt--toca {
+  width: 34px;
+  height: 34px;
+  border-color: var(--accent-edge);
+  color: var(--accent-bright);
+}
+
+.tm-radio__bt--toca:hover {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+}
+
+.tm-radio__vol {
+  flex: none;
+  width: 124px;
+}
+
+.tm-radio__inline {
+  flex: 2;
+  min-width: 180px;
+}
+
+.tm-radio__gancho {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 30px;
+  padding: 0 var(--s-2);
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__gancho:hover {
+  border-color: var(--rule);
+  color: var(--text-primary);
+}
+
+.tm-radio__conta {
+  font-size: var(--text-nano);
+  color: var(--text-tertiary);
+}
+
+.tm-radio__seta {
+  transition: transform var(--t-pop) var(--ease-out);
+}
+
+.tm-radio.is-open .tm-radio__seta {
+  transform: rotate(180deg);
+}
+
+/* --- progresso ----------------------------------------------------------- */
+
+.tm-radio__trilho {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--rule-faint);
+}
+
+.tm-radio__enche {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 1s linear;
+}
+
+/* --- a gaveta ------------------------------------------------------------ */
+
+.tm-radio__gaveta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: var(--s-4);
+  background: hsl(258 40% 2% / 0.96);
+  border-top: 1px solid var(--rule);
+  backdrop-filter: blur(12px);
+  animation: tm-radio-in var(--t-panel) var(--ease-out);
+}
+
+.tm-radio__cab {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+
+.tm-radio__titulo {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-nano);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.tm-radio__vez {
+  font-family: var(--font-mono);
+  font-size: var(--text-nano);
+  color: var(--text-secondary);
+}
+
+.tm-radio__sair {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-nano);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__cab .tm-radio__sair:first-of-type {
+  margin-left: auto;
+}
+
+.tm-radio__sair:hover {
+  color: var(--accent);
+}
+
+.tm-radio__fila {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.tm-radio__item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: 34px;
+  border-bottom: 1px solid var(--rule-faint);
+  animation: tm-radio-linha var(--t-pop) var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.tm-radio__nome {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-micro);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-radio__dur {
+  flex: none;
+  font-size: var(--text-nano);
+  color: var(--text-muted);
+}
+
+.tm-radio__tirar {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  background: none;
+  border: 0;
+  color: var(--text-muted);
+  font-size: var(--text-h4);
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__item:hover .tm-radio__tirar {
+  opacity: 1;
+}
+
+.tm-radio__tirar:hover {
+  color: var(--tally);
+}
+
+.tm-radio__vazia,
+.tm-radio__erro {
+  margin: 0;
+  font-size: var(--text-micro);
+  color: var(--text-muted);
+}
+
+.tm-radio__erro {
+  color: var(--signal-poor);
+}
+
+/* --- pôr música ---------------------------------------------------------- */
+
+.tm-radio__campo {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.tm-radio__link {
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h);
+  padding: 0 var(--s-3);
+  background: var(--surface-input);
+  border: 1px solid var(--rule-faint);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  transition: border-color var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__link::placeholder {
+  color: var(--text-muted);
+}
+
+.tm-radio__link:focus {
+  outline: none;
+  border-color: var(--accent-edge);
+}
+
+.tm-radio__add {
+  flex: none;
+  height: var(--control-h);
+  padding: 0 var(--s-4);
+  background: none;
+  border: 1px solid var(--accent-edge);
+  color: var(--accent-bright);
+  font-family: var(--font-ui);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--t-fast) var(--ease-out);
+}
+
+.tm-radio__add:hover:not(:disabled) {
+  background: var(--accent-wash);
+}
+
+.tm-radio__add:disabled {
+  border-color: var(--rule-faint);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+/* --- tocaram antes ------------------------------------------------------- */
+
+.tm-radio__antes summary {
+  font-family: var(--font-mono);
+  font-size: var(--text-nano);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.tm-radio__antes ol {
+  list-style: none;
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.tm-radio__antes li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--text-nano);
+  color: var(--text-muted);
+}
+
+@keyframes tm-radio-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes tm-radio-linha {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-radio__gaveta,
+  .tm-radio__item {
+    animation: none;
+  }
+}
+
+/* --- a pílula sobre o jogo ----------------------------------------------- */
+
+.tm-radiow {
+  position: fixed;
+  top: var(--s-4);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 420px;
+  height: 28px;
+  padding: 0 var(--s-3);
+  background: hsl(258 20% 4% / 0.72);
+  border: 1px solid var(--rule-faint);
+  color: var(--text-secondary);
+  /* Apagada por padrão: ela acompanha, não disputa a partida. */
+  opacity: 0.45;
+  transition: opacity var(--t-pop) var(--ease-out);
+}
+
+.tm-radiow--viva,
+.tm-radiow:hover {
+  opacity: 1;
+  border-color: var(--rule);
+}
+
+.tm-radiow__nota {
+  flex: none;
+  font-size: var(--text-nano);
+  color: var(--accent);
+}
+
+.tm-radiow__nome {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-micro);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-radiow__botoes {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.tm-radiow__botoes button {
+  height: 20px;
+  min-width: 20px;
+  display: grid;
+  place-items: center;
+  padding: 0 var(--s-1);
+  background: none;
+  border: 1px solid transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition:
+    border-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out);
+}
+
+.tm-radiow__botoes button:hover {
+  border-color: var(--rule);
+  color: var(--text-primary);
+}
+
+.tm-radiow__trilho {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: var(--rule-faint);
+}
+
+.tm-radiow__preenche {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 1s linear;
+}

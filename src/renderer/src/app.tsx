@@ -11,6 +11,8 @@ import { OverlayPortal } from './overlay/overlay-portal'
 import { OverlaySheet, tilesFromRoom, type Anchor } from './overlay/overlay-sheet'
 import { prettyShortcut } from './components/shortcut-field'
 import { StageGrid } from './components/stage-grid'
+import { RadioBar } from './components/radio-bar'
+import { RadioWidget } from './overlay/radio-widget'
 import { SourcePicker } from './components/source-picker'
 import { Stage, type ViewMode } from './components/stage'
 import { TitleBar } from './components/title-bar'
@@ -612,6 +614,33 @@ export function App(): JSX.Element {
    * O resultado é que ir ver uma mensagem não muda nada, e trocar de jogo
    * de verdade muda.
    */
+  // A bandeja repete o que a radio esta fazendo, e devolve os tres comandos
+  // que fazem sentido sem a janela na frente. As dependencias sao os campos,
+  // e nao o objeto: o estado da radio e reemitido a cada segundo para mover a
+  // barra de progresso, e mandar IPC a cada segundo seria desperdicio puro.
+  const radioLigada = session.radio.snapshot.on
+  const radioPausada = session.radio.snapshot.paused
+  const radioTitulo = session.radio.track?.title ?? null
+  useEffect(() => {
+    window.mirante.radio.tray({
+      on: radioLigada,
+      paused: radioPausada,
+      title: radioTitulo,
+      // Todo mundo comanda; a bandeja so precisa saber se ha o que comandar.
+      canControl: radioLigada
+    })
+  }, [radioLigada, radioPausada, radioTitulo])
+
+  useEffect(
+    () =>
+      window.mirante.radio.onTrayCommand((acao) => {
+        if (acao === 'play') session.radio.tocar()
+        else if (acao === 'pause') session.radio.pausar()
+        else session.radio.proxima()
+      }),
+    [session]
+  )
+
   const candidato = useRef<{ nome: string; vezes: number }>({ nome: '', vezes: 0 })
   /**
    * A sua própria atividade, para a sua própria linha.
@@ -1033,6 +1062,8 @@ export function App(): JSX.Element {
       mirrorSelf={selfView?.flip ?? settings.mirrorSelf}
       position={settings.railPosition}
       mixer={session.audioMixer}
+      selfId={snapshot.self?.id ?? null}
+      tocandoDe={session.radio.track?.addedBy ?? null}
       onFocus={(peerId) => {
         // Clicking a broadcast you are not receiving is how you join it.
         // Focusing something you cannot see would just show an empty stage.
@@ -1143,6 +1174,13 @@ export function App(): JSX.Element {
         )}
 
         {settings.railPosition === 'bottom' && rail}
+
+        <RadioBar
+          radio={session.radio}
+          self={snapshot.self?.id ?? null}
+          selfName={snapshot.self?.name ?? ''}
+          visible={chrome.visible}
+        />
       </main>
 
       <OverlayPortal open={settings.overlayEnabled}>
@@ -1198,6 +1236,7 @@ export function App(): JSX.Element {
           onRestore={() => updateSettings({ overlayHidden: [] })}
           exitHint={prettyShortcut(settings.overlayInteractKey)}
         />
+        <RadioWidget radio={session.radio} interactive={overlayLive} />
       </OverlayPortal>
 
       {settings.railPosition === 'right' ? (

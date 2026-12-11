@@ -24,6 +24,18 @@ export function formatVolume(volume: number): string {
 }
 
 /** Elapsed time as m:ss, or h:mm:ss past an hour. */
+/**
+ * Posicao numa faixa, no formato de tocador: `3:07`.
+ *
+ * Travessoes quando nao ha numero ainda, e nao `0:00` — zero e uma
+ * afirmacao, e "ainda nao sei" nao e zero.
+ */
+export function formatClock(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return '--:--'
+  const total = Math.floor(ms / 1000)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
 export function formatElapsed(sinceMs: number): string {
   const total = Math.max(0, Math.floor((Date.now() - sinceMs) / 1000))
   const seconds = total % 60

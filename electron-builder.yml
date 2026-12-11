@@ -8,6 +8,12 @@ files:
   - package.json
   - '!**/*.map'
 extraResources:
+  # O icone da bandeja e lido em tempo de execucao, e `build/` nao entra no
+  # asar: o `icon:` do windows abaixo vira recurso do executavel, o que serve
+  # a janela e nao serve a bandeja. Sem isto a bandeja some no build
+  # empacotado e so no empacotado, que e o pior jeito de descobrir.
+  - from: build/icon.png
+    to: icon.png
   # The per-process audio addon ships as a resource so the app can load it at
   # runtime and degrade gracefully when it was not built.
   - from: native/process-audio

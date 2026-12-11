@@ -9,6 +9,7 @@ import './styles/entrance.css'
 import './styles/stage.css'
 import './styles/rail.css'
 import './styles/controls.css'
+import './styles/radio.css'
 import './styles/overlay.css'
 
 const container = document.getElementById('root')

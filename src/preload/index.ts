@@ -72,6 +72,20 @@ export interface MiranteApi {
    * So para push-to-talk. A tecla nunca e engolida: isto escuta, nao
    * intercepta, ou ela deixaria de chegar ao jogo onde foi pressionada.
    */
+  /** O nome de um video do YouTube, buscado fora do CSP do renderer. */
+  radio: {
+    youtubeTitle: (videoId: string) => Promise<string | null>
+    /** A capa do video, em `data:` URL. */
+    youtubeThumb: (videoId: string) => Promise<string | null>
+    /** O que mostrar na bandeja. */
+    tray: (agora: {
+      on: boolean
+      paused: boolean
+      title: string | null
+      canControl: boolean
+    }) => void
+    onTrayCommand: (handler: (acao: 'play' | 'pause' | 'next') => void) => () => void
+  }
   /** O programa em primeiro plano, para a sala mostrar o que voce faz. */
   activity: {
     foreground: () => Promise<{ name: string; icon: string | null } | null>
@@ -168,6 +182,15 @@ const api: MiranteApi = {
   },
   hotkeys: {
     on: (key, handler) => subscribe(`hotkey:${key}`, () => handler())
+  },
+  radio: {
+    youtubeTitle: (videoId) =>
+      ipcRenderer.invoke('radio:youtube-title', videoId) as Promise<string | null>,
+    youtubeThumb: (videoId) =>
+      ipcRenderer.invoke('radio:youtube-thumb', videoId) as Promise<string | null>,
+    tray: (agora) => ipcRenderer.send('radio:tray', agora),
+    onTrayCommand: (handler) =>
+      subscribe('tray:radio-command', (acao) => handler(acao as 'play' | 'pause' | 'next'))
   },
   activity: {
     foreground: () =>

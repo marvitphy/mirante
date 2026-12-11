@@ -164,6 +164,7 @@ export type ClientMessage =
    */
   | { t: 'watchVideo'; to: PeerId; video: boolean }
   | { t: 'signal'; to: PeerId; dir: StreamDir; payload: SignalPayload }
+  | { t: 'radio'; action: RadioAction }
   | { t: 'ping'; ts: number }
   /**
    * Leaving on purpose. Without this the server only learns you left when the
@@ -190,6 +191,8 @@ export type ServerMessage =
   | { t: 'leaveStream'; from: PeerId }
   | { t: 'watchVideo'; from: PeerId; video: boolean }
   | { t: 'signal'; from: PeerId; dir: StreamDir; payload: SignalPayload }
+  /** `now` e a hora do servidor no envio: e dela que sai o relogio comum. */
+  | { t: 'radio'; state: RadioState; now: number }
   | { t: 'pong'; ts: number }
   | { t: 'error'; code: string; message: string }
 
@@ -260,3 +263,110 @@ export function hueFromId(id: string): number {
 export function emptyPublishState(): PeerPublishState {
   return { screen: false, camera: false, mic: false }
 }
+
+// ---------------------------------------------------------------------------
+// Radio
+// ---------------------------------------------------------------------------
+
+/**
+ * Uma faixa na fila.
+ *
+ * So YouTube. Arquivo do disco esteve aqui e saiu: ele existe na maquina de
+ * uma pessoa so, o que obrigava essa pessoa a transmitir o som pela malha —
+ * banda extra para cada ouvinte, e a musica morrendo quando ela fechava o
+ * app. Com video, cada um toca a propria copia e o que viaja pela rede e so
+ * a POSICAO.
+ */
+export interface RadioTrack {
+  id: string
+  videoId: string
+  title: string
+  /** Zero enquanto ninguem souber ainda. */
+  durationMs: number
+  addedBy: PeerId
+  addedByName: string
+  /**
+   * A volta em que esta faixa entra, para a fila alternar entre as pessoas.
+   *
+   * Quem poe a primeira musica fica na volta 0, a segunda na volta 1, e
+   * assim por diante — contando so o que essa pessoa ainda tem pendente. A
+   * fila e ordenada por (volta, chegada), entao oito pessoas com cinco
+   * musicas cada tocam uma de cada antes de alguem repetir.
+   *
+   * A alternativa e a ordem de chegada pura, e ela entrega a sala inteira
+   * para quem colar dez links primeiro.
+   */
+  round: number
+  /** Ordem de chegada, para desempatar dentro de uma volta. */
+  seq: number
+}
+
+/**
+ * O que a sala inteira esta ouvindo, guardado no servidor.
+ *
+ * Uma copia so, no Durable Object, e reenviada inteira a cada mudanca. Sem
+ * deltas: a fila tem dezenas de itens, nao milhares, e um estado que chega
+ * inteiro nao tem como divergir.
+ */
+export interface RadioState {
+  on: boolean
+  /** Quem comanda o transporte. Tocar, pausar e pular sao dele. */
+  host: PeerId | null
+  queue: RadioTrack[]
+  /** Posicao na fila do que esta tocando. -1 quando nao ha nada. */
+  playing: number
+  paused: boolean
+  /**
+   * Hora do SERVIDOR em que a faixa atual comecou, ja descontado o que ela
+   * avancou antes de qualquer pausa.
+   */
+  startedAt: number
+  /** Onde a faixa parou, em ms, enquanto estiver pausada. */
+  positionMs: number
+  /** Quem esta de fato ouvindo. */
+  listeners: PeerId[]
+  /**
+   * As ultimas que tocaram, da mais recente para a mais antiga.
+   *
+   * Existe para responder "que musica era aquela?" sem ninguem ter que
+   * perguntar em voz alta — e quem chegou depois tambem alcanca.
+   */
+  played: RadioTrack[]
+}
+
+export function emptyRadioState(): RadioState {
+  return {
+    on: false,
+    host: null,
+    queue: [],
+    playing: -1,
+    paused: false,
+    startedAt: 0,
+    positionMs: 0,
+    listeners: [],
+    played: []
+  }
+}
+
+/** O que um cliente pede a radio. O servidor aplica e reenvia o estado. */
+export type RadioAction =
+  | { do: 'on' }
+  | { do: 'off' }
+  | { do: 'add'; track: RadioTrack }
+  | { do: 'remove'; id: string }
+  | { do: 'play' }
+  | { do: 'pause' }
+  /**
+   * `from` e a faixa que quem pediu acreditava estar tocando.
+   *
+   * O avanco automatico e disparado por quem esta tocando de fato, e isso
+   * pode ser mais de uma pessoa ao mesmo tempo — num video do YouTube, todo
+   * mundo chega ao fim junto. Sem esta confirmacao, o fim de uma musica
+   * pulava tres.
+   */
+  | { do: 'next'; from?: number }
+  | { do: 'prev' }
+  | { do: 'listening'; on: boolean }
+  /** A duracao so e conhecida depois que alguem carrega a faixa. */
+  | { do: 'duration'; id: string; durationMs: number }
+  | { do: 'sync' }

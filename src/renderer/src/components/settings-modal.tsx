@@ -367,6 +367,18 @@ export function SettingsModal({
                 onChange={(roomSounds) => updateSettings({ roomSounds })}
               />
             </Row>
+
+            {/* A unica coisa do app que nao passa pelo nosso mixer: o video
+                do YouTube e de outra origem e o navegador nao nos deixa
+                toca-lo. Quem escolheu uma saida especifica ali em cima vai
+                procurar o motivo, e o lugar de procurar e aqui — nao na
+                faixa da radio, onde a pessoa so quer ouvir musica. */}
+            <Row
+              label="Rádio da sala"
+              hint="O volume dela fica na própria faixa, no rodapé do palco. O som sai pelo dispositivo padrão do Windows, não pela saída escolhida acima."
+            >
+              {null}
+            </Row>
           </Group>
             </>
           )}

@@ -30,9 +30,16 @@ interface VolumeSliderProps {
    * what — and the extra one also squeezed the slider out of its row.
    */
   hideMute?: boolean
+  /**
+   * Teto do controle. Dois por padrao, porque voz quer poder passar de 100%.
+   *
+   * A radio passa 1: o tocador do YouTube vai ate 100 e nada alem, e um
+   * controle que anda sem efeito acima da metade e um controle que mente.
+   */
+  max?: number
 }
 
-const MAX = 2
+const MAX_PADRAO = 2
 /** One notch of the wheel. Fine enough to land on a value you meant. */
 const WHEEL_STEP = 0.05
 
@@ -44,10 +51,11 @@ export function VolumeSlider({
   label,
   compact = false,
   audible = true,
-  hideMute = false
+  hideMute = false,
+  max = MAX_PADRAO
 }: VolumeSliderProps): JSX.Element {
   const effective = muted ? 0 : volume
-  const percent = (effective / MAX) * 100
+  const percent = (effective / max) * 100
   const boosted = !muted && volume > 1
 
   const handleChange = (event: ChangeEvent<HTMLInputElement>): void => {
@@ -66,7 +74,7 @@ export function VolumeSlider({
     const onWheel = (event: WheelEvent): void => {
       event.preventDefault()
       const step = event.deltaY < 0 ? WHEEL_STEP : -WHEEL_STEP
-      const next = Math.min(MAX, Math.max(0, (muted ? 0 : volume) + step))
+      const next = Math.min(max, Math.max(0, (muted ? 0 : volume) + step))
       onVolume(Number(next.toFixed(2)))
     }
     node.addEventListener('wheel', onWheel, { passive: false })
@@ -105,11 +113,13 @@ export function VolumeSlider({
           }}
         />
         {/* 100% reference tick, so "normal" is findable by feel. */}
-        <span className="tm-volume__tick" style={{ left: `${(1 / MAX) * 100}%` }} />
+        {max > 1 ? (
+          <span className="tm-volume__tick" style={{ left: `${(1 / max) * 100}%` }} />
+        ) : null}
         <input
           type="range"
           min={0}
-          max={MAX}
+          max={max}
           step={0.01}
           value={effective}
           onChange={handleChange}

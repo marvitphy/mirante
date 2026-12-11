@@ -18,6 +18,7 @@ import {
   stopKeyWatch,
   stopProcessAudio
 } from './process-audio'
+import { destroyTray, registerTray, updateTrayRadio } from './tray'
 import { registerUpdaterIpc, startUpdater, stopUpdater } from './updater'
 
 /**
@@ -52,7 +53,10 @@ function createWindow(): BrowserWindow {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // A radio toca sozinha quando a sala manda tocar, e nao quando ESTA
+      // pessoa clica em algo. Sem isto o tocador do YouTube recusa comecar.
+      autoplayPolicy: 'no-user-gesture-required'
     }
   })
 
@@ -151,6 +155,87 @@ function registerLobby(): void {
 interface Atividade {
   name: string
   icon: string | null
+}
+
+/**
+ * O titulo de um video do YouTube, para a fila nao ser uma lista de codigos.
+ *
+ * Aqui e nao no renderer pela mesma razao que o diretorio de salas: o CSP de
+ * la mantem `connect-src` fechado para https, e e isso que impede o
+ * MediaPipe de mandar telemetria ao Google a cada fundo de camera. Abrir
+ * aquele portao por um titulo de musica seria devolver o canal inteiro.
+ *
+ * O oEmbed do YouTube e publico, nao pede chave e devolve so o que vai para
+ * a tela.
+ */
+function registerRadio(): void {
+  const titulos = new Map<string, string>()
+  const capas = new Map<string, string | null>()
+
+  /**
+   * A capa de um video, em `data:` URL.
+   *
+   * Buscada AQUI, e nao no renderer, de proposito. A alternativa seria
+   * abrir `img-src` para i.ytimg.com — e o renderer agora roda o script do
+   * YouTube, entao um `img-src` externo seria um canal de saida pronto para
+   * ele. Trazendo os bytes por este lado, o renderer nunca fala com o
+   * Google e o `img-src` continua em `self data: blob:`.
+   */
+  ipcMain.handle('radio:youtube-thumb', async (_event, videoId: string): Promise<string | null> => {
+    if (!/^[\w-]{11}$/.test(videoId)) return null
+    const guardada = capas.get(videoId)
+    if (guardada !== undefined) return guardada
+
+    // `mqdefault` existe para todo video e pesa uns 15 KB. As maiores
+    // faltam em video antigo, e uma capa ausente e pior que uma pequena.
+    const alvo = `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`
+    try {
+      const resposta = await fetch(alvo, { signal: AbortSignal.timeout(6000) })
+      if (!resposta.ok) {
+        capas.set(videoId, null)
+        return null
+      }
+      const bytes = Buffer.from(await resposta.arrayBuffer())
+      if (bytes.byteLength > 400_000) {
+        capas.set(videoId, null)
+        return null
+      }
+      const url = `data:image/jpeg;base64,${bytes.toString('base64')}`
+      capas.set(videoId, url)
+      return url
+    } catch {
+      capas.set(videoId, null)
+      return null
+    }
+  })
+
+  ipcMain.on('radio:tray', (_event, agora: Parameters<typeof updateTrayRadio>[1]) => {
+    if (mainWindow && !mainWindow.isDestroyed()) updateTrayRadio(mainWindow, agora)
+  })
+
+  ipcMain.handle('radio:youtube-title', async (_event, videoId: string): Promise<string | null> => {
+    if (!/^[\w-]{11}$/.test(videoId)) return null
+    const guardado = titulos.get(videoId)
+    if (guardado !== undefined) return guardado || null
+
+    try {
+      const alvo = `https://www.youtube.com/oembed?url=https%3A//www.youtube.com/watch%3Fv%3D${videoId}&format=json`
+      const resposta = await fetch(alvo, { signal: AbortSignal.timeout(5000) })
+      if (!resposta.ok) {
+        titulos.set(videoId, '')
+        return null
+      }
+      const corpo = (await resposta.json()) as { title?: string; author_name?: string }
+      const titulo = [corpo.title, corpo.author_name].filter(Boolean).join(' — ').slice(0, 160)
+      titulos.set(videoId, titulo)
+      return titulo || null
+    } catch {
+      // Video privado, removido, ou rede fora. O id ainda toca; so o nome
+      // dele e que fica feio.
+      titulos.set(videoId, '')
+      return null
+    }
+  })
 }
 
 /**
@@ -288,6 +373,8 @@ void app.whenReady().then(() => {
   registerCapture()
   registerProcessAudio(mainWindow)
   registerLobby()
+  registerRadio()
+  registerTray(mainWindow)
   registerActivity()
   registerPushToTalk(mainWindow)
   registerHotkeys()
@@ -307,6 +394,7 @@ void app.whenReady().then(() => {
 })
 
 app.on('will-quit', () => {
+  destroyTray()
   closeOverlay()
   globalShortcut.unregisterAll()
   stopUpdater()

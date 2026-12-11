@@ -51,6 +51,15 @@ interface MiranteRailProps {
   onToggleMute: (peerId: string) => void
   /** Your own microphone. The tile's mic icon is a control, not a readout. */
   onToggleMic: () => void
+  /**
+   * De quem e a musica que a radio esta tocando.
+   *
+   * Vira um anel na pessoa, por fora do anel de fala. Saber de quem e a
+   * musica sem ninguem dizer e metade da graca de uma radio em grupo.
+   */
+  tocandoDe?: string | null
+  /** O proprio id, para a linha de cima saber se a musica e sua. */
+  selfId?: string | null
 }
 
 export function MiranteRail({
@@ -70,7 +79,9 @@ export function MiranteRail({
   onFocus,
   onVolume,
   onToggleMute,
-  onToggleMic
+  onToggleMic,
+  tocandoDe = null,
+  selfId = null
 }: MiranteRailProps): JSX.Element {
   /**
    * Order by what someone is doing, not by when they arrived.
@@ -114,6 +125,7 @@ export function MiranteRail({
           active={focused === null}
           marca="você"
           marcaTipo="eu"
+          tocando={tocandoDe !== null && tocandoDe === selfId}
           atividade={selfActivity}
           atividadeIcone={selfActivityIcon}
           level={micOn ? micLevel : undefined}
@@ -172,6 +184,7 @@ export function MiranteRail({
           key={peer.info.id}
           peer={peer}
           mixer={mixer}
+          tocando={tocandoDe === peer.info.id}
           active={focused === peer.info.id}
           onFocus={() => onFocus(peer.info.id)}
           onVolume={(volume) => onVolume(peer.info.id, volume)}
@@ -253,12 +266,15 @@ function Linha({
   onFocus,
   onAdjust,
   adjusted,
+  tocando = false,
   children
 }: {
   name: string
   hue: number
   stream: MediaStream | null
   active: boolean
+  /** A musica da radio e desta pessoa. Vira um anel na cor dela. */
+  tocando?: boolean
   level?: () => number
   marca?: string
   /** 'você' é identidade; 'ao vivo' é estado de transmissão. Cores diferentes. */
@@ -351,6 +367,16 @@ function Linha({
             <Avatar name={name} hue={hue} />
           </span>
           {medido && <span ref={anelRef} className="tm-linha__anel" aria-hidden="true" />}
+          {/* Por FORA do anel de fala, e na cor da pessoa: os dois convivem
+              e dizem coisas diferentes — falando agora contra a musica e
+              dela. No mesmo raio, um piscaria por cima do outro. */}
+          {tocando && (
+            <span
+              className="tm-linha__disco"
+              style={{ '--disco': `hsl(${hue} 72% 62%)` } as React.CSSProperties}
+              aria-hidden="true"
+            />
+          )}
         </span>
       )}
 
@@ -396,6 +422,7 @@ function Linha({
 function LinhaPeer({
   peer,
   mixer,
+  tocando,
   active,
   onFocus,
   onVolume,
@@ -403,6 +430,7 @@ function LinhaPeer({
 }: {
   peer: PeerView
   mixer: AudioMixer
+  tocando?: boolean
   active: boolean
   onFocus: () => void
   onVolume: (volume: number) => void
@@ -430,6 +458,7 @@ function LinhaPeer({
           : undefined
       }
       adjusted={peer.audible ? peer.audio.volume : undefined}
+      tocando={tocando}
       /*
        * O medidor só aparece quando tem o que dizer.
        *

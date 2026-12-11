@@ -181,6 +181,43 @@ export const IconSliders = (p: IconProps): JSX.Element => (
 )
 
 /** A small chevron: there is a choice behind this control. */
+/* Tocar e pausar sao as duas excecoes preenchidas do conjunto: um triangulo
+   so de traco le como um "proximo" meia-boca em 18px, e a forma cheia e o
+   que o olho reconhece sem ler. */
+export const IconPlay = (p: IconProps): JSX.Element => (
+  <Icon {...p}>
+    <path d="M7 4.5l12 7.5-12 7.5z" fill="currentColor" />
+  </Icon>
+)
+
+export const IconPause = (p: IconProps): JSX.Element => (
+  <Icon {...p}>
+    <path d="M8 4.5h3v15H8zM13 4.5h3v15h-3z" fill="currentColor" />
+  </Icon>
+)
+
+export const IconSkip = (p: IconProps): JSX.Element => (
+  <Icon {...p}>
+    <path d="M6 5l9 7-9 7z" fill="currentColor" />
+    <path d="M18 5v14" />
+  </Icon>
+)
+
+export const IconPrev = (p: IconProps): JSX.Element => (
+  <Icon {...p}>
+    <path d="M18 5l-9 7 9 7z" fill="currentColor" />
+    <path d="M6 5v14" />
+  </Icon>
+)
+
+export const IconMusic = (p: IconProps): JSX.Element => (
+  <Icon {...p}>
+    <path d="M9 18V6l10-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="16.5" cy="16" r="2.5" />
+  </Icon>
+)
+
 export const IconCaret = (p: IconProps): JSX.Element => (
   <Icon {...p}>
     <path d="M7 10l5 5 5-5" />
